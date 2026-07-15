@@ -1,6 +1,6 @@
 """Parse 5-field cron expressions into sets of allowed values."""
 
-RANGES = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 6)]
+RANGES = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 7)]
 
 
 def _field(spec: str, lo: int, hi: int) -> set[int]:
@@ -15,7 +15,8 @@ def _field(spec: str, lo: int, hi: int) -> set[int]:
         elif "-" in part:
             a, b = map(int, part.split("-"))
         else:
-            a = b = int(part)
+            a = int(part)
+            b = hi if step > 1 else a  # "5/15" means 5-max/15
         out.update(range(a, b + 1, step))
     if not out or min(out) < lo or max(out) > hi:
         raise ValueError(f"field out of range: {spec}")
@@ -26,4 +27,7 @@ def parse_cron(expr: str) -> list[set[int]]:
     parts = expr.split()
     if len(parts) != 5:
         raise ValueError("expected 5 fields")
-    return [_field(p, *r) for p, r in zip(parts, RANGES)]
+    fields = [_field(p, *r) for p, r in zip(parts, RANGES)]
+    if 7 in fields[4]:  # both 0 and 7 mean Sunday
+        fields[4] = (fields[4] - {7}) | {0}
+    return fields
